@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MatGraph — Semiconductor Materials GraphRAG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+:root{
+  /* Transformers / brushed-metal theme */
+  --bg:#0b0b0d; --panel:#141417; --inner:#0e0e10;
+  --a-cyan:#c8ccd4; --a-blue:#9aa0ab; --a-amber:#d8dce2; --a-pink:#e8ebf0;
+  --steel:#c0c4cc; --steel-dim:#8a8f99;
+  --ink:#eceef2; --ink-dim:#a7abb4; --ink-faint:#6a6e78;
+  --glass-border:rgba(255,255,255,.09);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; font-weight:300; min-height:100vh; overflow-x:hidden}
+.aurora{position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse 90% 45% at 12% -10%, rgba(200,204,212,.07), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 0%, rgba(154,160,171,.09), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 55% 110%, rgba(232,235,240,.04), transparent 60%);
+  animation:drift 22s ease-in-out infinite alternate;}
+@keyframes drift{0%{transform:translateY(0) scale(1); filter:hue-rotate(0deg)}100%{transform:translateY(-26px) scale(1.05); filter:hue-rotate(14deg)}}
+@media (prefers-reduced-motion:reduce){.aurora{animation:none} h1 .holo{animation:none}}
+.langs{position:fixed; top:16px; right:18px; z-index:2; display:flex; gap:6px}
+.langs button{background:rgba(255,255,255,.05); border:1px solid var(--glass-border); border-radius:999px;
+  color:var(--ink-dim); font-family:'JetBrains Mono',monospace; font-size:.7rem; padding:5px 12px; cursor:pointer}
+.langs button.on{color:#0b0b0d; background:linear-gradient(180deg,#e4e7ec,#b4b9c2); border-color:transparent}
+.wrap{position:relative; z-index:1; max-width:880px; margin:0 auto; padding:56px 20px; text-align:center}
+.eyebrow{font-size:11px; letter-spacing:.28em; text-transform:uppercase; color:var(--steel-dim); margin-bottom:14px; font-weight:500}
+h1{font-family:'Playfair Display',serif; font-weight:700; font-size:clamp(2.3rem,6vw,3.6rem); line-height:1.05; margin-bottom:12px}
+h1 .holo{background:linear-gradient(110deg,#8a8f99 10%,#eceef2 40%,#c0c4cc 60%,#8a8f99 100%);
+  background-size:220% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:shine 8s linear infinite}
+@keyframes shine{to{background-position:220% 0}}
+.tagline{color:var(--ink-dim); font-size:1rem}
+.purpose{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:28px 0 8px; text-align:left}
+@media (max-width:700px){.purpose{grid-template-columns:1fr}}
+.purpose div{background:rgba(255,255,255,.04); border:1px solid var(--glass-border); border-radius:16px; padding:14px 16px; font-size:.8rem; line-height:1.55; color:var(--ink-dim)}
+.purpose b{display:block; color:var(--ink); font-weight:500; margin-bottom:4px; font-size:.84rem}
+.panel{margin-top:22px; text-align:left; background:var(--panel); border:1px solid var(--glass-border); border-radius:28px; padding:26px;
+  box-shadow:0 0 80px rgba(91,156,247,.09), inset 0 1px 0 rgba(255,255,255,.05)}
+.ask-row{display:flex; gap:10px; flex-wrap:wrap}
+input[type=text]{flex:1; min-width:220px; background:var(--inner); border:1px solid var(--glass-border); border-radius:14px; padding:14px 18px; color:var(--ink); font-family:'Inter',sans-serif; font-size:.95rem}
+input[type=text]:focus{outline:2px solid var(--a-blue); outline-offset:1px; border-color:transparent}
+button.ask{border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:14px 26px; cursor:pointer; font-family:'Inter',sans-serif; font-weight:600; font-size:.95rem; color:#0b0b0d;
+  background:linear-gradient(180deg,#e4e7ec,#b4b9c2 55%,#9297a1); transition:filter .3s}
+button.ask:hover,button.ask:focus-visible{filter:brightness(1.12)}
+button.ask:hover,button.ask:focus-visible{background-position:100% 0}
+button.ask:disabled{opacity:.6; cursor:wait}
+.chips{display:flex; gap:8px; flex-wrap:wrap; margin-top:14px}
+.chip{font-size:.78rem; color:var(--ink-dim); cursor:pointer; border:1px solid var(--glass-border); border-radius:999px; padding:6px 14px; background:transparent; font-family:'Inter',sans-serif}
+.chip:hover{color:var(--a-cyan); border-color:var(--a-cyan)}
+.status{display:flex; align-items:center; gap:8px; margin-top:14px; font-family:'JetBrains Mono',monospace; font-size:.68rem; color:var(--ink-faint)}
+.status .dot{width:8px;height:8px;border-radius:50%;background:#c9cbe0}
+.status.live .dot{background:var(--a-cyan); box-shadow:0 0 8px rgba(56,224,200,.7)}
+.status.demo .dot{background:var(--a-pink)}
+.result{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:18px}
+@media (max-width:820px){.result{grid-template-columns:1fr}}
+.card{background:var(--inner); border:1px solid var(--glass-border); border-radius:20px; padding:22px}
+.card h2{font-family:'Playfair Display',serif; font-weight:500; font-size:1.1rem; margin-bottom:12px; display:flex; align-items:center; gap:10px}
+.strategy{font-family:'JetBrains Mono',monospace; font-size:.66rem; letter-spacing:.1em; color:var(--a-cyan); border:1px solid rgba(56,224,200,.35); border-radius:6px; padding:3px 8px}
+#answer{font-size:.9rem; line-height:1.7; color:var(--ink-dim)}
+#answer .cite{color:#e8ebf0; font-weight:600; border-bottom:1px solid rgba(255,255,255,.25)}
+#answer strong{color:var(--ink); font-weight:500}
+#answer ul{margin:6px 0 6px 18px} #answer li{margin-bottom:4px} #answer p{margin-bottom:8px}
+.disclaimer{margin-top:14px; font-size:.7rem; color:var(--ink-faint)}
+#graph{width:100%; height:340px; border-radius:14px; background:rgba(255,255,255,.02)}
+.legend{display:flex; gap:12px; flex-wrap:wrap; margin-top:10px; font-size:.7rem; color:var(--ink-dim)}
+.legend span::before{content:"●"; margin-right:5px}
+.l-material::before{color:#d4d8e0} .l-property::before{color:#c9a86a}
+.l-application::before{color:#8fa0b8} .l-element::before{color:#b8a0a8} .l-other::before{color:#9a9ea8}
+.explainer{margin-top:14px; font-size:.76rem; line-height:1.65; color:var(--ink-dim); background:rgba(91,156,247,.06); border:1px solid rgba(91,156,247,.18); border-radius:14px; padding:14px 16px}
+.explainer b{color:var(--ink); font-weight:500}
+.explainer .k{font-family:'JetBrains Mono',monospace; font-size:.68rem; color:var(--a-cyan)}
+footer{margin-top:40px; font-size:.72rem; color:var(--ink-faint); line-height:1.7}
+footer a{color:var(--a-blue)}
+.conf-legend{display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin-top:8px; font-size:.68rem; color:var(--ink-dim)}
+.conf-legend i{display:inline-block; width:16px; height:0; vertical-align:middle; margin-right:5px}
+.conf-legend .c-hard{border-top:2px solid #c0c4cc}
+.conf-legend .c-rule{border-top:1.4px dashed #9297a1}
+.conf-legend .c-soft{border-top:1px dotted #6a6e78}
+.conf-legend em{color:var(--ink-faint); font-style:italic; margin-left:auto}
+.why{position:fixed; top:0; right:0; width:min(440px,90vw); height:100vh; z-index:20;
+  background:linear-gradient(180deg,#16161a,#0e0e11); border-left:1px solid rgba(255,255,255,.12);
+  box-shadow:-20px 0 60px rgba(0,0,0,.5); padding:56px 28px 28px; overflow-y:auto;
+  transform:translateX(105%); transition:transform .35s cubic-bezier(.4,0,.2,1)}
+.why.open{transform:translateX(0)}
+.why-scrim{position:fixed; inset:0; z-index:19; background:rgba(0,0,0,.4); opacity:0; pointer-events:none; transition:opacity .35s}
+.why-scrim.open{opacity:1; pointer-events:auto}
+.why-close{position:absolute; top:16px; right:18px; background:none; border:none; color:var(--ink-dim); font-size:1.6rem; cursor:pointer; line-height:1}
+.why-eyebrow{font-family:'JetBrains Mono',monospace; font-size:.66rem; letter-spacing:.18em; color:var(--steel-dim); text-transform:uppercase; margin-bottom:8px}
+.why h3{font-family:'Playfair Display',serif; font-weight:500; font-size:1.5rem; color:var(--ink); margin-bottom:16px}
+.why #whyBody{font-size:.9rem; line-height:1.7; color:var(--ink-dim)}
+.why #whyBody p{margin-bottom:12px}
+.why #whyBody strong{color:var(--ink); font-weight:500}
+.why #whyBody .tag{display:inline-block; font-family:'JetBrains Mono',monospace; font-size:.62rem; color:var(--steel-dim); border:1px solid var(--glass-border); border-radius:5px; padding:2px 7px; margin-bottom:14px}
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"></div>
+<div class="langs" role="group" aria-label="Language">
+  <button id="lang-en" class="on" onclick="setLang('en')">EN</button>
+  <button id="lang-sk" onclick="setLang('sk')">SK</button>
+</div>
+<div class="wrap">
+  <p class="eyebrow">Materials Project · Knowledge Graph</p>
+  <h1>Mat<span class="holo">Graph</span></h1>
+  <p class="tagline" id="t-tagline">Semiconductor materials, queried by property and device fit — with the reasoning path made visible.</p>
+
+  <div class="purpose" id="t-purpose">
+    <div><b>🔍 Query by property</b>“Materials with a band gap between 1–2 eV that are stable” — filter the graph by real DFT-computed values.</div>
+    <div><b>⚙️ Match to devices</b>“What’s a candidate for a transistor channel?” — materials are linked to the applications they fit.</div>
+    <div><b>🌀 Understand the physics</b>“Why does leakage worsen at 2 nm?” — properties connect to the effects that limit them.</div>
+  </div>
+
+  <div class="panel">
+    <div class="ask-row">
+      <input id="q" type="text" placeholder="e.g. Which stable materials have a band gap between 1 and 2 eV?" aria-label="Your question">
+      <button class="ask" id="askBtn" onclick="ask()">Trace the graph</button>
+    </div>
+    <div class="chips">
+      <button class="chip" onclick="preset('Which stable materials have a band gap between 1 and 2 eV?')">Band gap 1–2 eV</button>
+      <button class="chip" onclick="preset('What are candidates for a transistor channel?')">Transistor channel</button>
+      <button class="chip" onclick="preset('Which wide-gap materials suit power electronics?')">Power electronics</button>
+      <button class="chip" onclick="preset('Why does leakage worsen as devices scale to 2 nm?')">Leakage at 2 nm</button>
+    </div>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">checking backend…</span></div>
+
+    <div class="result">
+      <div class="card">
+        <h2><span id="t-answer-h">Answer</span> <span class="strategy" id="strategy">—</span></h2>
+        <div id="answer">Ask a question above, or tap one of the examples.</div>
+        <p class="disclaimer">Research tool. Data © Materials Project contributors (CC-BY 4.0). DFT tends to underestimate band gaps.</p>
+      </div>
+      <div class="card">
+        <h2 id="t-path-h">Traversal path</h2>
+        <svg id="graph" role="img" aria-label="Materials knowledge graph"></svg>
+        <div class="legend">
+          <span class="l-material">Material</span><span class="l-property">Property</span>
+          <span class="l-application">Application</span><span class="l-element">Element</span><span class="l-other">Structure / Effect</span>
+        </div>
+        <div class="conf-legend">
+          <span><i class="c-hard"></i>measured (DFT)</span>
+          <span><i class="c-rule"></i>derived rule</span>
+          <span><i class="c-soft"></i>weak / semantic</span>
+          <em>edge brightness = how much to trust it</em>
+        </div>
+        <div class="explainer">
+          <b>How to read this:</b> each <span class="k">Material</span> connects to its
+          <span class="k">Properties</span> (band gap, formation energy…), the <span class="k">Elements</span> it contains,
+          its <span class="k">CrystalStructure</span>, and the <span class="k">Applications</span> it’s a candidate for.
+          A separate <span class="k">PhysicalEffect</span> layer (tunneling, leakage, confinement) encodes <em>why</em> a material
+          fits — or fails — at nanoscale. The glowing lines are the path the agent walked to build the answer.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Data: <a href="https://materialsproject.org">Materials Project</a> (CC-BY 4.0) ·
+    Built with Neo4j, FastAPI &amp; Claude · Sister project to Aurora Compliance
+  </footer>
+</div>
+
+<div id="whyPanel" class="why" aria-hidden="true">
+  <button class="why-close" onclick="closeWhy()" aria-label="Close">×</button>
+  <div class="why-eyebrow" id="whyKind">NODE</div>
+  <h3 id="whyTitle">—</h3>
+  <div id="whyBody"></div>
+</div>
+<div id="whyScrim" class="why-scrim" onclick="closeWhy()"></div>
+
+<script>
+const API_BASE = window.MATGRAPH_API || (location.protocol.startsWith("http") ? location.origin : "http://localhost:8000");
+let LIVE = false;
+let LANG = "en";
+
+const I18N = {
+  en: {
+    tagline: "Semiconductor materials, queried by property and device fit — with the reasoning path made visible.",
+    purpose: [
+      ["🔍 Query by property", "“Materials with a band gap between 1–2 eV that are stable” — filter the graph by real DFT-computed values."],
+      ["⚙️ Match to devices", "“What’s a candidate for a transistor channel?” — materials are linked to the applications they fit."],
+      ["🌀 Understand the physics", "“Why does leakage worsen at 2 nm?” — properties connect to the effects that limit them."],
+    ],
+    placeholder: "e.g. Which stable materials have a band gap between 1 and 2 eV?",
+    chips: [
+      ["Which stable materials have a band gap between 1 and 2 eV?", "Band gap 1–2 eV"],
+      ["What are candidates for a transistor channel?", "Transistor channel"],
+      ["Which wide-gap materials suit power electronics?", "Power electronics"],
+      ["Why does leakage worsen as devices scale to 2 nm?", "Leakage at 2 nm"],
+    ],
+    answerH: "Answer", pathH: "Traversal path",
+    ready: "Ask a question above, or tap one of the examples.",
+    statusLive: n => `live · ${n} materials in graph`,
+    statusDemo: "demo mode · backend offline — start the server to go live",
+  },
+  sk: {
+    tagline: "Polovodičové materiály, dotazované podľa vlastností a vhodnosti pre zariadenia — s viditeľnou cestou uvažovania.",
+    purpose: [
+      ["🔍 Dotaz podľa vlastnosti", "„Stabilné materiály so šírkou zakázaného pásu 1–2 eV“ — filtruj graf podľa reálnych DFT hodnôt."],
+      ["⚙️ Priradenie k zariadeniam", "„Čo je kandidát na kanál tranzistora?“ — materiály sú napojené na aplikácie, ktorým vyhovujú."],
+      ["🌀 Pochop fyziku", "„Prečo sa leakage zhoršuje pri 2 nm?“ — vlastnosti sú spojené s efektmi, ktoré ich limitujú."],
+    ],
+    placeholder: "napr. Ktoré stabilné materiály majú band gap medzi 1 a 2 eV?",
+    chips: [
+      ["Which stable materials have a band gap between 1 and 2 eV?", "Band gap 1–2 eV"],
+      ["What are candidates for a transistor channel?", "Kanál tranzistora"],
+      ["Which wide-gap materials suit power electronics?", "Výkonová elektronika"],
+      ["Why does leakage worsen as devices scale to 2 nm?", "Leakage pri 2 nm"],
+    ],
+    answerH: "Odpoveď", pathH: "Cesta grafom",
+    ready: "Polož otázku vyššie, alebo klikni na príklad.",
+    statusLive: n => `live · ${n} materiálov v grafe`,
+    statusDemo: "demo režim · backend nebeží — spusti server",
+  },
+};
+
+function setLang(l){
+  LANG = l;
+  document.documentElement.lang = l;
+  document.getElementById('lang-en').className = l === 'en' ? 'on' : '';
+  document.getElementById('lang-sk').className = l === 'sk' ? 'on' : '';
+  const t = I18N[l];
+  document.getElementById('t-tagline').textContent = t.tagline;
+  const cards = document.querySelectorAll('#t-purpose > div');
+  t.purpose.forEach(([h, d], i) => { cards[i].innerHTML = `<b>${h}</b>${d}`; });
+  document.getElementById('q').placeholder = t.placeholder;
+  const chips = document.querySelectorAll('.chip');
+  t.chips.forEach(([q, label], i) => { chips[i].textContent = label; chips[i].onclick = () => preset(q); });
+  document.getElementById('t-answer-h').textContent = t.answerH;
+  document.getElementById('t-path-h').textContent = t.pathH;
+  const ans = document.getElementById('answer');
+  if (!ans.dataset.answered) ans.textContent = t.ready;
+  checkBackend();
+}
+
+async function checkBackend(){
+  const el=document.getElementById('status'), txt=document.getElementById('statusText');
+  try{
+    const r=await fetch(`${API_BASE}/health`,{signal:AbortSignal.timeout(2500)});
+    const j=await r.json(); LIVE=j.status==="ok";
+    el.className="status live"; txt.textContent=I18N[LANG].statusLive(j.materials);
+  }catch{ LIVE=false; el.className="status demo"; txt.textContent=I18N[LANG].statusDemo; }
+}
+checkBackend();
+
+function preset(t){document.getElementById('q').value=t;ask();}
+
+async function ask(){
+  const q=document.getElementById('q').value||"band gap 1-2 eV";
+  const btn=document.getElementById('askBtn');
+  document.getElementById('answer').dataset.answered="1";
+  if(LIVE){
+    btn.disabled=true; btn.textContent="…";
+    try{
+      const r=await fetch(`${API_BASE}/ask`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q, lang:LANG})});
+      const j=await r.json(); render(j.strategy,j.answer,{nodes:j.subgraph.nodes||[],links:j.subgraph.links||[]}); return;
+    }catch(e){ console.warn("live /ask failed:",e); checkBackend(); }
+    finally{ btn.disabled=false; btn.textContent="Trace the graph"; }
+  }
+  const d=pick(q); render(d.strategy,d.answer,structuredClone(d));
+}
+
+function md(text){
+  const esc=text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const lines=esc.split("\n"); let html="",inList=false;
+  for(let ln of lines){
+    if(/^\s*[-*] /.test(ln)){ if(!inList){html+="<ul>";inList=true;} html+="<li>"+ln.replace(/^\s*[-*] /,"")+"</li>"; continue; }
+    if(inList){html+="</ul>";inList=false;}
+    if(ln.trim()==="") html+=""; else html+="<p>"+ln+"</p>";
+  }
+  if(inList)html+="</ul>";
+  return html.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\[[A-Za-z0-9]+\]/g,m=>`<span class="cite">${m}</span>`);
+}
+function render(strategy,answer,graphData){
+  document.getElementById('strategy').textContent=strategy;
+  document.getElementById('answer').innerHTML=md(answer);
+  drawGraph(graphData);
+}
+
+/* ---------- "Why it matters" window ---------- */
+const WHY = {
+  // physical effects — the everyday-tech stories
+  "quantum_tunneling": {kind:"Physical effect", title:"Quantum tunneling",
+    body:"<p>The reason your <strong>USB stick</strong> both works and eventually wears out. Flash memory traps electrons behind an insulating wall; a wide band gap makes that wall too tall to climb over.</p><p>But shrink the wall thin enough — as chips scale toward 2 nm — and electrons pass <strong>through</strong> it instead of over it. Useful when writing data, the enemy when storing it. Quantum mechanics is why the memory holds, and why it slowly forgets.</p>"},
+  "leakage_current": {kind:"Physical effect", title:"Leakage current",
+    body:"<p>The quiet drain. As transistors shrink, some current flows even in the “off” state — worsened by tunneling through ever-thinner barriers. It’s why a modern chip runs warm doing nothing, and a core reason scaling past a few nm is so hard.</p>"},
+  "quantum_confinement": {kind:"Physical effect", title:"Quantum confinement",
+    body:"<p>Make a material thin enough — below the exciton Bohr radius — and its band gap <strong>widens</strong> as it shrinks. The same material, a different colour, just because it’s small. This is how quantum dots in modern TVs tune their exact hue by size alone.</p>"},
+  // applications
+  "transistor_channel": {kind:"Application", title:"Transistor channel",
+    body:"<p>The beating heart of every chip. A channel needs a <strong>moderate band gap</strong> — big enough to switch cleanly off, small enough to switch on with little voltage. Too narrow and it leaks; too wide and it won’t turn on. Silicon sits in the sweet spot, which is why it runs the world.</p>"},
+  "power_electronics": {kind:"Application", title:"Power electronics",
+    body:"<p>The chips inside EV chargers, solar inverters, fast chargers. Here you <strong>want</strong> a wide band gap — it withstands high voltages and high heat. This is GaN and SiC’s home turf, and why your newest charger is smaller yet more powerful.</p>"},
+  "high_k_dielectric": {kind:"Application", title:"High-κ dielectric",
+    body:"<p>The unsung fix that kept Moore’s law alive. As gate insulators got too thin and leaked, engineers swapped in wide-gap “high-κ” materials that block tunneling while staying electrically strong. A materials trick that bought the industry another decade.</p>"},
+  // node types (fallbacks)
+  "__Material": {kind:"Material", title:"A material",
+    body:"<p>Every property here — band gap, stability, structure — comes from a <strong>DFT calculation</strong> in the Materials Project. Those solid, bright edges in the graph are measured facts. One caveat you already know: DFT underestimates band gaps, so real values run higher.</p>"},
+  "__Property": {kind:"Property", title:"A property",
+    body:"<p>A single computed number attached to materials. The <strong>band gap</strong> is the star: it decides whether something is a metal, a semiconductor, or an insulator — and therefore what device it can become.</p>"},
+  "__Element": {kind:"Element", title:"An element",
+    body:"<p>The building blocks. Which elements a material contains shapes everything downstream — its structure, its gap, its stability. Chemistry all the way down.</p>"},
+  "__CrystalStructure": {kind:"Crystal structure", title:"A crystal structure",
+    body:"<p>How the atoms are arranged. The same atoms in a different arrangement can be a conductor or an insulator — carbon as graphite versus diamond is the classic case. Structure is destiny.</p>"},
+  "__PhysicalEffect": {kind:"Physical effect", title:"A physical effect",
+    body:"<p>This layer is the interpretation — <em>why</em> a material fits or fails at nanoscale. These edges are derived reasoning, not raw measurements, which is why they glow more faintly in the graph. Trust them, but check them.</p>"},
+};
+
+function openWhy(d){
+  const key = WHY[d.name] ? d.name : ("__"+d.label);
+  const w = WHY[key] || {kind:d.label, title:d.name, body:"<p>No story yet for this node — it’s part of the structured graph data.</p>"};
+  document.getElementById('whyKind').textContent = w.kind;
+  document.getElementById('whyTitle').textContent = w.title;
+  document.getElementById('whyBody').innerHTML = `<span class="tag">${d.label} · ${d.name}</span>` + w.body;
+  document.getElementById('whyPanel').classList.add('open');
+  document.getElementById('whyPanel').setAttribute('aria-hidden','false');
+  document.getElementById('whyScrim').classList.add('open');
+}
+function closeWhy(){
+  document.getElementById('whyPanel').classList.remove('open');
+  document.getElementById('whyPanel').setAttribute('aria-hidden','true');
+  document.getElementById('whyScrim').classList.remove('open');
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeWhy();});
+
+/* demo fallback */
+const DEMO={
+  bandgap:{strategy:"TRAVERSAL",answer:"Materials in the 1–2 eV range from the graph:\n\n- [Si] — 1.1 eV, stable, the workhorse of logic\n- [InP] — ~1.3 eV, stable, direct gap (optoelectronics)\n- [GaAs] — ~1.4 eV, stable, high mobility\n\nAll three are candidates for a transistor channel, since a moderate gap balances on-current and leakage.",
+    nodes:[{id:"si",label:"Material",name:"Si"},{id:"inp",label:"Material",name:"InP"},{id:"gaas",label:"Material",name:"GaAs"},{id:"ch",label:"Application",name:"transistor_channel"},{id:"bg",label:"Property",name:"band_gap"}],
+    links:[{source:"si",target:"ch",type:"CANDIDATE_FOR",confidence:"rule"},{source:"inp",target:"ch",type:"CANDIDATE_FOR",confidence:"rule"},{source:"gaas",target:"ch",type:"CANDIDATE_FOR",confidence:"rule"},{source:"si",target:"bg",type:"HAS_PROPERTY",confidence:"hard"}]},
+  channel:{strategy:"HYBRID",answer:"Candidates for a transistor channel need a moderate band gap (~0.5–2.5 eV) to balance drive current against off-state leakage:\n\n- [Si] — 1.1 eV, the industry standard\n- [GaAs] — 1.4 eV, higher electron mobility\n- [Ge] — ~0.7 eV, high mobility but more leakage-prone\n\nNote: DFT underestimates gaps, so real values run a bit higher than the stored numbers.",
+    nodes:[{id:"si",label:"Material",name:"Si"},{id:"gaas",label:"Material",name:"GaAs"},{id:"ge",label:"Material",name:"Ge"},{id:"ch",label:"Application",name:"transistor_channel"}],
+    links:[{source:"si",target:"ch",type:"CANDIDATE_FOR",confidence:"rule"},{source:"gaas",target:"ch",type:"CANDIDATE_FOR",confidence:"rule"},{source:"ge",target:"ch",type:"CANDIDATE_FOR",confidence:"rule"}]},
+  power:{strategy:"TRAVERSAL",answer:"Wide-gap materials (>3 eV) suit power electronics and high-κ roles because they withstand high fields and reduce leakage:\n\n- [GaN] — wide gap, high breakdown field\n- [SiC] — wide gap, excellent thermal handling\n- [Ga2O3] — ultra-wide gap, emerging for power\n\nThese also appear as leakage mitigators in the graph.",
+    nodes:[{id:"gan",label:"Material",name:"GaN"},{id:"sic",label:"Material",name:"SiC"},{id:"pow",label:"Application",name:"power_electronics"},{id:"leak",label:"PhysicalEffect",name:"leakage_current"}],
+    links:[{source:"gan",target:"pow",type:"CANDIDATE_FOR",confidence:"rule"},{source:"sic",target:"pow",type:"CANDIDATE_FOR",confidence:"rule"},{source:"leak",target:"gan",type:"MITIGATED_BY",confidence:"rule"}]},
+  leakage:{strategy:"HYBRID",answer:"As devices scale toward 2 nm, barriers become thin enough that carriers **quantum-tunnel** through them, driving up off-state **leakage current**.\n\nThe graph links narrow-gap non-metals to tunneling risk, and wide-gap materials (e.g. [GaN], [SiC]) as mitigators — used as barriers or high-κ dielectrics to suppress tunneling.",
+    nodes:[{id:"tun",label:"PhysicalEffect",name:"quantum_tunneling"},{id:"leak",label:"PhysicalEffect",name:"leakage_current"},{id:"bg",label:"Property",name:"band_gap"},{id:"gan",label:"Material",name:"GaN"}],
+    links:[{source:"bg",target:"tun",type:"LIMITED_BY",confidence:"rule"},{source:"leak",target:"gan",type:"MITIGATED_BY",confidence:"rule"}]}
+};
+function pick(q){q=q.toLowerCase();
+  if(q.includes("leak")||q.includes("2 nm")||q.includes("tunnel"))return DEMO.leakage;
+  if(q.includes("power")||q.includes("wide"))return DEMO.power;
+  if(q.includes("channel")||q.includes("transistor"))return DEMO.channel;
+  return DEMO.bandgap;}
+
+const COLORS={Material:"#d4d8e0",Property:"#c9a86a",Application:"#8fa0b8",Element:"#b8a0a8",CrystalStructure:"#9a9ea8",PhysicalEffect:"#a89ab8"};
+function drawGraph(data){
+  const svg=d3.select("#graph"); svg.selectAll("*").remove();
+  const W=svg.node().clientWidth,H=svg.node().clientHeight;
+  if(!data.nodes||!data.nodes.length){
+    svg.append("text").attr("x",W/2).attr("y",H/2).attr("text-anchor","middle").attr("fill","#5a6488").attr("font-size","12px").attr("font-family","Inter,sans-serif").text("No subgraph — try one of the examples above.");
+    return;
+  }
+  const defs=svg.append("defs");
+  const glow=defs.append("filter").attr("id","glow");
+  glow.append("feGaussianBlur").attr("stdDeviation","4").attr("result","blur");
+  const mg=glow.append("feMerge"); mg.append("feMergeNode").attr("in","blur"); mg.append("feMergeNode").attr("in","SourceGraphic");
+  const grad=defs.append("linearGradient").attr("id","lg");
+  grad.append("stop").attr("offset","0%").attr("stop-color","#c0c4cc");
+  grad.append("stop").attr("offset","100%").attr("stop-color","#7a7e88");
+  const sim=d3.forceSimulation(data.nodes)
+    .force("link",d3.forceLink(data.links).id(d=>d.id).distance(95))
+    .force("charge",d3.forceManyBody().strength(-260))
+    .force("center",d3.forceCenter(W/2,H/2))
+    .force("collide",d3.forceCollide(40))
+    .force("bounds",()=>{for(const d of data.nodes){d.x=Math.max(50,Math.min(W-50,d.x));d.y=Math.max(28,Math.min(H-40,d.y));}});
+  const CONF={hard:{op:.75,w:2.0,dash:null},rule:{op:.4,w:1.4,dash:"4,3"},soft:{op:.28,w:1.1,dash:"1,4"}};
+  const link=svg.append("g").selectAll("line").data(data.links).join("line")
+    .attr("stroke","url(#lg)")
+    .attr("stroke-opacity",d=>(CONF[d.confidence]||CONF.hard).op)
+    .attr("stroke-width",d=>(CONF[d.confidence]||CONF.hard).w)
+    .attr("stroke-dasharray",d=>(CONF[d.confidence]||CONF.hard).dash)
+    .attr("filter","url(#glow)");
+  const linkLabel=svg.append("g").selectAll("text").data(data.links).join("text").text(d=>data.links.length>10?"":d.type).attr("font-size","7.5px").attr("fill","#6f74a3").attr("font-family","JetBrains Mono,monospace").attr("text-anchor","middle");
+  const node=svg.append("g").selectAll("g").data(data.nodes).join("g").style("cursor","pointer")
+    .on("click",(e,d)=>openWhy(d))
+    .call(d3.drag()
+    .on("start",(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y;})
+    .on("drag",(e,d)=>{d.fx=e.x;d.fy=e.y;})
+    .on("end",(e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
+  node.append("circle").attr("r",d=>d.label==="Material"?14:10).attr("fill",d=>COLORS[d.label]||"#5a6488").attr("fill-opacity",.9).attr("filter","url(#glow)");
+  const maxL=data.nodes.length>12?16:26;
+  node.append("text").text(d=>d.name.length>maxL?d.name.slice(0,maxL-1)+"…":d.name).attr("dy",26).attr("text-anchor","middle").attr("font-size","9.5px").attr("fill","#c9cce8").attr("font-family","Inter,sans-serif");
+  sim.on("tick",()=>{
+    link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y).attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);
+    linkLabel.attr("x",d=>(d.source.x+d.target.x)/2).attr("y",d=>(d.source.y+d.target.y)/2-4);
+    node.attr("transform",d=>`translate(${d.x},${d.y})`);
+  });
+}
+drawGraph(structuredClone(DEMO.bandgap));
+</script>
+</body>
+</html>
