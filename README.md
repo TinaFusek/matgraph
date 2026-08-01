@@ -76,6 +76,10 @@ Materials Project (public DFT data, CC-BY 4.0)
 
 ---
 
+<img width="1135" height="432" alt="image (16)" src="https://github.com/user-attachments/assets/fa2347c8-a2e4-4891-aa67-8ab8b6220de3" />
+<img width="420" height="528" alt="image (15)" src="https://github.com/user-attachments/assets/0b153a82-0f23-4a70-9a3b-8d537966c492" />
+<img width="1240" height="1541" alt="image (14)" src="https://github.com/user-attachments/assets/f467a4ad-0908-4868-b10f-6bd183d1e962" />
+
 ## Notes
 
 Research/informational tool, not engineering guidance. Data © [Materials Project](https://materialsproject.org) contributors, licensed CC-BY 4.0 — only a curated subset is used, presented with attribution.
