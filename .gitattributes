@@ -1,0 +1,4 @@
+# Override GitHub language detection
+* linguist-vendored
+*.py linguist-vendored=false
+*.py linguist-language=Python
